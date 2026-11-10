@@ -22,6 +22,37 @@ final class AdMobDemandTests: XCTestCase {
         
         XCTAssertEqual(interceptor.adUnitId, "bannerPlacement")
         XCTAssertEqual(interceptor.adRenderType, .banner)
+        XCTAssertNil(interceptor.adaptiveWidth)
+    }
+    
+    @MainActor
+    func test_admob_adaptive_banner_with_width_uses_fixed_width() throws {
+        let ad = Nimbus.bannerAd(position: "pos", size: .banner) {
+            admobAdaptive(bannerAdUnitId: "bannerPlacement", width: 390)
+        }
+        
+        let interceptor = ad.adRequest!.request.interceptors[0] as! AdMobRequestInterceptor
+        
+        XCTAssertEqual(interceptor.adUnitId, "bannerPlacement")
+        XCTAssertEqual(interceptor.adRenderType, .banner)
+        guard case .fixed(let width) = interceptor.adaptiveWidth else {
+            return XCTFail("Expected .fixed, got \(String(describing: interceptor.adaptiveWidth))")
+        }
+        XCTAssertEqual(width, 390)
+    }
+    
+    @MainActor
+    func test_admob_adaptive_banner_without_width_uses_window() throws {
+        let ad = Nimbus.bannerAd(position: "pos", size: .banner) {
+            admobAdaptive(bannerAdUnitId: "bannerPlacement")
+        }
+        
+        let interceptor = ad.adRequest!.request.interceptors[0] as! AdMobRequestInterceptor
+        
+        XCTAssertEqual(interceptor.adRenderType, .banner)
+        guard case .window = interceptor.adaptiveWidth else {
+            return XCTFail("Expected .window, got \(String(describing: interceptor.adaptiveWidth))")
+        }
     }
     
     @MainActor

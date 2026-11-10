@@ -9,12 +9,21 @@ import NimbusKit
 import GoogleMobileAds
 
 extension AdController.AdRenderType {
+    /// - Parameter adaptiveSize: An adaptive `AdSize` (e.g. from
+    ///   `currentOrientationInlineAdaptiveBanner(width:)`). When set for a banner it is
+    ///   used as-is (not rebuilt from a CGSize, which would drop the SDK's reserved
+    ///   `flags`) and takes precedence over `bannerSize`.
     func adMobSignalRequest(
         adUnitId: String,
+        adaptiveSize: GoogleMobileAds.AdSize?,
         bannerSize: CGSize? = nil,
         nativeAdOptions: AdMobNativeAdOptions? = nil
     ) throws -> SignalRequest {
-        let signalRequest = try signalFromAdType(bannerSize: bannerSize, nativeAdOptions: nativeAdOptions)
+        let signalRequest = try signalFromAdType(
+            adaptiveSize: adaptiveSize,
+            bannerSize: bannerSize,
+            nativeAdOptions: nativeAdOptions
+        )
         signalRequest.adUnitID = adUnitId
         signalRequest.requestAgent = "nimbus"
         
@@ -23,27 +32,22 @@ extension AdController.AdRenderType {
         signalRequest.register(extras)
         return signalRequest
     }
-    
-    internal func adMobSignalRequest(
-        from request: NimbusRequest,
-        adUnitId: String,
-        nativeAdOptions: AdMobNativeAdOptions? = nil
-    ) throws -> SignalRequest {
-        return try adMobSignalRequest(adUnitId: adUnitId, bannerSize: request.bannerSize, nativeAdOptions: nativeAdOptions)
-    }
-    
+
     private func signalFromAdType(
+        adaptiveSize: GoogleMobileAds.AdSize? = nil,
         bannerSize: CGSize? = nil,
         nativeAdOptions: AdMobNativeAdOptions? = nil
     ) throws -> SignalRequest {
         switch self {
         case .banner:
-            guard let bannerSize else {
+            let signalRequest = BannerSignalRequest(signalType: "requester_type_2")
+            if let adaptiveSize {
+                signalRequest.adSize = adaptiveSize
+            } else if let bannerSize {
+                signalRequest.adSize = adSizeFor(cgSize: bannerSize)
+            } else {
                 throw NimbusError.admob(reason: .invalidState, stage: .request, detail: "Ad size is missing")
             }
-            
-            let signalRequest = BannerSignalRequest(signalType: "requester_type_2")
-            signalRequest.adSize = adSizeFor(cgSize: bannerSize)
             return signalRequest
         case .native:
             guard let nativeAdOptions else {
